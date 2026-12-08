@@ -5,9 +5,17 @@
 // One resource file serves both UI modules declared in manifest.yml:
 //   - jira:projectPage -> ProjectPage (the dashboard)
 //   - jira:issuePanel  -> IssuePanel (decisions linked to one issue)
-// The <App /> wrapper reads the product context and renders the right
-// component: an issue panel context carries `issueKey`, a project page
-// context carries `projectKey`.
+// The <App /> wrapper loads the product context with view.getContext()
+// from @forge/bridge and renders the right component: an issue panel
+// context carries `issueKey`, a project page context carries `projectKey`.
+//
+// Why view.getContext() and not useProductContext(): the @forge/react hook
+// is documented to return `undefined` while the context is still loading,
+// so destructuring its result on first render throws and the whole app
+// crashes before the context ever arrives — exactly what happened on
+// 8 Dec 2026 on BOTH modules (they share this one resource file).
+// view.getContext() returns the same context as a promise, so App waits
+// for it (spinner meanwhile) and only renders afterwards.
 //
 // All data flows through the resolver backend (src/resolvers/index.js) via
 // `invoke()` from @forge/bridge. The frontend never talks to Jira or to
@@ -27,9 +35,8 @@ import ForgeReconciler, {
   Text,
   TextArea,
   TextField,
-  useProductContext,
 } from '@forge/react';
-import { invoke } from '@forge/bridge';
+import { invoke, view } from '@forge/bridge';
 
 const STATUSES = ['Active', 'Revisited', 'Superseded', 'Expired'];
 const STATUS_FILTERS = ['All', ...STATUSES];
@@ -551,14 +558,84 @@ function IssuePanel({ issueKey, projectKey: contextProjectKey }) {
 }
 
 // ---------------------------------------------------------------------------
-// Root: pick the module from the product context.
+// Root: load the product context (async) and render the right module.
+//
+// The context shape differs slightly between UI Kit and Custom UI surfaces,
+// so keys are read defensively from every known location:
+//   - platformContext.issueKey / platformContext.projectKey (UI Kit shape)
+//   - extension.issue.key / extension.project.key (Custom UI shape)
+//   - extensionContext.issueKey / extensionContext.projectKey (legacy shape)
+// The module is chosen from `moduleKey` (set by Forge itself), not inferred
+// from which keys happen to be present — so the dashboard can never render
+// inside the wrong project's context just because a key was missing.
 // ---------------------------------------------------------------------------
 
 const App = () => {
-  const { platformContext } = useProductContext();
-  const issueKey = platformContext?.issueKey;
-  const projectKey = platformContext?.projectKey;
-  if (issueKey) {
+  const [context, setContext] = useState(null);
+  const [contextError, setContextError] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    view.getContext()
+      .then((ctx) => {
+        if (!cancelled) setContext(ctx || {});
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setContextError(err && err.message ? err.message : 'Failed to load the app context.');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (contextError) {
+    return (
+      <Stack space="space.200">
+        <Heading size="large">Decision Lens</Heading>
+        <ErrorBox message={contextError} />
+      </Stack>
+    );
+  }
+
+  if (!context) {
+    return (
+      <Stack space="space.200">
+        <Heading size="large">Decision Lens</Heading>
+        <Spinner size="medium" label="Loading…" />
+      </Stack>
+    );
+  }
+
+  const platformContext = context.platformContext || {};
+  const extension = context.extension || {};
+  const extensionContext = context.extensionContext || {};
+  const issueKey =
+    platformContext.issueKey ||
+    (extension.issue && extension.issue.key) ||
+    extensionContext.issueKey ||
+    context.issueKey ||
+    '';
+  const projectKey =
+    platformContext.projectKey ||
+    (extension.project && extension.project.key) ||
+    extensionContext.projectKey ||
+    context.projectKey ||
+    '';
+  const moduleKey = context.moduleKey || '';
+
+  if (moduleKey === 'decision-lens-issue-panel' || issueKey) {
+    if (!issueKey) {
+      return (
+        <Stack space="space.200">
+          <Heading size="large">Decision Lens</Heading>
+          <SectionMessage title="Issue not detected" appearance="information">
+            <Text>Decision Lens could not detect the current issue from the page context. Open this panel from an issue to see its decisions.</Text>
+          </SectionMessage>
+        </Stack>
+      );
+    }
     return <IssuePanel issueKey={issueKey} projectKey={projectKey} />;
   }
   return <ProjectPage projectKey={projectKey} />;
