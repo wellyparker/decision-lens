@@ -51,4 +51,7 @@ app:
     memoryMB: 256
     architecture: arm64
   id: ari:cloud:ecosystem::app/bb8ef190-5604-457d-a0d5-d9074cd32766
-  name: decision-lens
+  # NOTE (8 Dec 2026): `app.name` was removed — forge lint 16.1.0 rejects it
+  # (MANIFEST_INVALID_RULE: app should NOT have additional property 'name').
+  # The app name "decision-lens" is already set at registration time via
+  # `forge register ... decision-lens`, not in the manifest.
