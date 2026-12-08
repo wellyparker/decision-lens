@@ -55,6 +55,22 @@ jobs:
       - name: Disable usage analytics
         run: forge settings set usage-analytics false
 
+      # 2026-12-08 run 47980713466 failed at `forge register`: the account had
+      # no Developer Space, and register prompts to create one (MISSING_INPUT
+      # in non-interactive mode). CLI 16.1.0 added `forge developer-spaces
+      # create` for non-interactive use. This step creates exactly one space
+      # named "decision-lens-space" when the account has none, and skips when
+      # one already exists (a second space would make register prompt again).
+      - name: Create Developer Space (first run only)
+        run: |
+          SPACES_JSON=$(forge developer-spaces list --json --non-interactive 2>/dev/null || echo '[]')
+          COUNT=$(node -e "try{const d=JSON.parse(process.argv[1]);const a=Array.isArray(d)?d:(d.spaces||d.developerSpaces||[]);console.log(a.length)}catch(e){console.log(0)}" "$SPACES_JSON")
+          if [ "$COUNT" = "0" ]; then
+            forge developer-spaces create "decision-lens-space" --non-interactive || echo "create failed (space may already exist), continuing to register"
+          else
+            echo "Developer Space already exists ($COUNT), skipping."
+          fi
+
       - name: Register Forge app (first run only)
         run: |
           if grep -q "TO_BE_REGISTERED" manifest.yml; then
