@@ -25,7 +25,16 @@
 // respect that user's Jira permissions. No external service is called and
 // no Forge LLM is used anywhere in this app.
 
-import api, { route, storage } from '@forge/api';
+// NOTE (8 Dec 2026): `storage` is NO LONGER exported by `@forge/api` 8.x —
+// the package's index (8.4.0 and 8.6.0, .d.ts and runtime .js both checked)
+// has no `storage` export at all, so `import { storage } from '@forge/api'`
+// yields `undefined` and `storage.get()` throws "Cannot read properties of
+// undefined (reading 'get')" on EVERY resolver call. Storage moved to the
+// dedicated `@forge/kvs` package (see the @forge/api 7.x deprecation note:
+// 'Use "@forge/kvs" package instead'). `kvs` has the same get/set API and
+// uses the same `storage:app` manifest scope and the same underlying keys.
+import api, { route } from '@forge/api';
+import { kvs as storage } from '@forge/kvs';
 
 export const DEFAULT_EXPIRY_DAYS = 90;
 export const STATUSES = ['Active', 'Revisited', 'Superseded', 'Expired'];

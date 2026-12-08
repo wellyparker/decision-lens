@@ -34,7 +34,7 @@ import ForgeReconciler, {
   Stack,
   Text,
   TextArea,
-  TextField,
+  Textfield,
 } from '@forge/react';
 import { invoke, view } from '@forge/bridge';
 
@@ -185,6 +185,7 @@ function ProjectPage({ projectKey: contextProjectKey }) {
       setTotal(result.total || 0);
       setStaleCount(result.staleCount || 0);
     } catch (err) {
+      console.error('Decision Lens: failed to load decisions', err);
       setError(err.message || 'Failed to load decisions.');
     } finally {
       setLoading(false);
@@ -302,7 +303,7 @@ function ProjectPage({ projectKey: contextProjectKey }) {
           <Text>Decision Lens could not detect the current project from the page context. Enter the project key (for example DEMO) to load its decisions.</Text>
         </SectionMessage>
         <Inline space="space.100" alignBlock="end">
-          <TextField label="Project key" value={manualKey} onChange={(e) => setManualKey(e.target.value)} placeholder="DEMO" />
+          <Textfield label="Project key" value={manualKey} onChange={(e) => setManualKey(e.target.value)} placeholder="DEMO" />
           <Button appearance="primary" onClick={() => setProjectKey(manualKey.trim().toUpperCase())}>Load decisions</Button>
         </Inline>
       </Stack>
@@ -334,10 +335,15 @@ function ProjectPage({ projectKey: contextProjectKey }) {
         </SectionMessage>
       )}
       <ErrorBox message={error} />
+      {error && (
+        <Inline space="space.100">
+          <Button appearance="primary" onClick={() => load(projectKey)}>Try again</Button>
+        </Inline>
+      )}
 
       <Inline space="space.100" alignBlock="end">
-        <TextField label="Search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search title, rationale, tags, issue keys…" />
-        <TextField label="Filter by owner" value={ownerFilter} onChange={(e) => setOwnerFilter(e.target.value)} placeholder="Owner name" />
+        <Textfield label="Search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search title, rationale, tags, issue keys…" />
+        <Textfield label="Filter by owner" value={ownerFilter} onChange={(e) => setOwnerFilter(e.target.value)} placeholder="Owner name" />
         <Button appearance="primary" onClick={openCreateForm}>New decision</Button>
       </Inline>
 
@@ -357,18 +363,18 @@ function ProjectPage({ projectKey: contextProjectKey }) {
         <Box padding="space.200">
           <Stack space="space.100">
             <Heading size="medium">{editingId ? 'Edit decision' : 'New decision'}</Heading>
-            <TextField label="Title" value={form.title} onChange={setField('title')} placeholder="e.g. Migrate billing to the new provider" isRequired />
+            <Textfield label="Title" value={form.title} onChange={setField('title')} placeholder="e.g. Migrate billing to the new provider" isRequired />
             <TextArea label="Summary / rationale" value={form.summary} onChange={setField('summary')} placeholder="Why was this decided? What alternatives were rejected?" />
             <Inline space="space.100">
-              <TextField label="Owner" value={form.owner} onChange={setField('owner')} placeholder="Full name" isRequired />
-              <TextField label="Date decided (YYYY-MM-DD)" value={form.decidedOn} onChange={setField('decidedOn')} placeholder="2026-12-08" isRequired />
+              <Textfield label="Owner" value={form.owner} onChange={setField('owner')} placeholder="Full name" isRequired />
+              <Textfield label="Date decided (YYYY-MM-DD)" value={form.decidedOn} onChange={setField('decidedOn')} placeholder="2026-12-08" isRequired />
             </Inline>
             <Inline space="space.100">
-              <TextField label="Status" value={form.status} onChange={setField('status')} placeholder="Active" />
-              <TextField label="Review after (days)" value={form.expiryDays} onChange={setField('expiryDays')} placeholder="90" />
+              <Textfield label="Status" value={form.status} onChange={setField('status')} placeholder="Active" />
+              <Textfield label="Review after (days)" value={form.expiryDays} onChange={setField('expiryDays')} placeholder="90" />
             </Inline>
-            <TextField label="Linked issues (comma-separated keys)" value={form.linkedIssues} onChange={setField('linkedIssues')} placeholder="DEMO-12, DEMO-34" />
-            <TextField label="Tags (comma-separated)" value={form.tags} onChange={setField('tags')} placeholder="billing, migration" />
+            <Textfield label="Linked issues (comma-separated keys)" value={form.linkedIssues} onChange={setField('linkedIssues')} placeholder="DEMO-12, DEMO-34" />
+            <Textfield label="Tags (comma-separated)" value={form.tags} onChange={setField('tags')} placeholder="billing, migration" />
             <Text>Valid statuses: Active, Revisited, Superseded, Expired. Default review threshold is 90 days.</Text>
             <Inline space="space.100">
               <Button appearance="primary" onClick={saveForm} isDisabled={saving}>
@@ -381,7 +387,7 @@ function ProjectPage({ projectKey: contextProjectKey }) {
       )}
 
       {loading && <Spinner size="medium" label="Loading decisions…" />}
-      {!loading && visible.length === 0 && (
+      {!loading && !error && visible.length === 0 && (
         <SectionMessage title="No decisions match" appearance="information">
           <Text>{decisions.length === 0 ? 'No decisions recorded in this project yet. Create the first one above.' : 'Nothing matches the current filters. Clear the search or pick another status.'}</Text>
         </SectionMessage>
@@ -425,6 +431,7 @@ function IssuePanel({ issueKey, projectKey: contextProjectKey }) {
       setLinked(result.linked || []);
       setUnlinked(result.unlinked || []);
     } catch (err) {
+      console.error('Decision Lens: failed to load decisions for this issue', err);
       setError(err.message || 'Failed to load decisions for this issue.');
     } finally {
       setLoading(false);
@@ -493,9 +500,14 @@ function IssuePanel({ issueKey, projectKey: contextProjectKey }) {
         </SectionMessage>
       )}
       <ErrorBox message={error} />
+      {error && (
+        <Inline space="space.100">
+          <Button appearance="primary" onClick={load}>Try again</Button>
+        </Inline>
+      )}
       {loading && <Spinner size="medium" label="Loading decisions…" />}
 
-      {!loading && linked.length === 0 && (
+      {!loading && !error && linked.length === 0 && (
         <SectionMessage title="No decisions linked yet" appearance="information">
           <Text>No decision references this issue. Link an existing one below or record a new decision for this issue.</Text>
         </SectionMessage>
@@ -536,14 +548,14 @@ function IssuePanel({ issueKey, projectKey: contextProjectKey }) {
         <Box padding="space.200">
           <Stack space="space.100">
             <Heading size="small">New decision linked to {issueKey}</Heading>
-            <TextField label="Title" value={form.title} onChange={setField('title')} placeholder="e.g. Use the new checkout flow for this release" isRequired />
+            <Textfield label="Title" value={form.title} onChange={setField('title')} placeholder="e.g. Use the new checkout flow for this release" isRequired />
             <TextArea label="Summary / rationale" value={form.summary} onChange={setField('summary')} placeholder="Why was this decided?" />
             <Inline space="space.100">
-              <TextField label="Owner" value={form.owner} onChange={setField('owner')} placeholder="Full name" isRequired />
-              <TextField label="Date decided (YYYY-MM-DD)" value={form.decidedOn} onChange={setField('decidedOn')} placeholder="2026-12-08" isRequired />
+              <Textfield label="Owner" value={form.owner} onChange={setField('owner')} placeholder="Full name" isRequired />
+              <Textfield label="Date decided (YYYY-MM-DD)" value={form.decidedOn} onChange={setField('decidedOn')} placeholder="2026-12-08" isRequired />
             </Inline>
-            <TextField label="Tags (comma-separated)" value={form.tags} onChange={setField('tags')} placeholder="checkout, release" />
-            <TextField label="Review after (days)" value={form.expiryDays} onChange={setField('expiryDays')} placeholder="90" />
+            <Textfield label="Tags (comma-separated)" value={form.tags} onChange={setField('tags')} placeholder="checkout, release" />
+            <Textfield label="Review after (days)" value={form.expiryDays} onChange={setField('expiryDays')} placeholder="90" />
             <Inline space="space.100">
               <Button appearance="primary" onClick={createLinked} isDisabled={saving}>
                 {saving ? 'Saving…' : 'Create and link'}
