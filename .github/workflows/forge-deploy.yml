@@ -100,8 +100,10 @@ jobs:
 
       - name: Install on dev site (or upgrade if already installed)
         run: |
-          forge install --site deadmile97.atlassian.net --product jira --non-interactive \
-            || forge install --upgrade --site deadmile97.atlassian.net --product jira --non-interactive
+          # run 47983039026: install needs -e/--environment in non-interactive
+          # mode (MISSING_INPUT). Deploy targets the development environment.
+          forge install --site deadmile97.atlassian.net --product jira --environment development --non-interactive \
+            || forge install --upgrade --site deadmile97.atlassian.net --product jira --environment development --non-interactive
 
       - name: Done
         run: echo "Decision Lens deployed. Open https://deadmile97.atlassian.net/jira to check the project page."
