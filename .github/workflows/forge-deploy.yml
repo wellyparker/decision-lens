@@ -81,7 +81,11 @@ jobs:
 
       - name: Register Forge app (first run only)
         run: |
-          if grep -q "TO_BE_REGISTERED" manifest.yml; then
+          # Guard matches the placeholder ID value only — the manifest header
+          # comments also contain the literal string TO_BE_REGISTERED, so a
+          # bare grep re-registered the app on every run (run 5 created a
+          # second app id 5450bbb8, superseding bb8ef190).
+          if grep -q "ari:cloud:ecosystem::app/TO_BE_REGISTERED" manifest.yml; then
             # register needs the app name as a positional arg (it does NOT read
             # it from manifest.yml) and -y for terms; run 47981654048 failed
             # on MISSING_INPUT "Enter a name for your app:" without them.
