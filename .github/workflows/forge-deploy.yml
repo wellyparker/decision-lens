@@ -61,20 +61,28 @@ jobs:
       # create` for non-interactive use. This step creates exactly one space
       # named "decision-lens-space" when the account has none, and skips when
       # one already exists (a second space would make register prompt again).
+      # It also resolves the space id into DEV_SPACE_ID: run 47981376175
+      # proved `forge register` still prompts to SELECT a space even when
+      # exactly one exists, so register must pass -s <space-id>.
+      # Space id created 8 Dec 2026: 3c1024fe-0ad1-4d5b-a58e-c6650b25783a
+      # (kept as fallback if the list output cannot be parsed).
       - name: Create Developer Space (first run only)
         run: |
           SPACES_JSON=$(forge developer-spaces list --json --non-interactive 2>/dev/null || echo '[]')
           COUNT=$(node -e "try{const d=JSON.parse(process.argv[1]);const a=Array.isArray(d)?d:(d.spaces||d.developerSpaces||[]);console.log(a.length)}catch(e){console.log(0)}" "$SPACES_JSON")
           if [ "$COUNT" = "0" ]; then
             forge developer-spaces create "decision-lens-space" --non-interactive || echo "create failed (space may already exist), continuing to register"
-          else
-            echo "Developer Space already exists ($COUNT), skipping."
+            SPACES_JSON=$(forge developer-spaces list --json --non-interactive 2>/dev/null || echo '[]')
           fi
+          DEV_SPACE_ID=$(node -e "try{const d=JSON.parse(process.argv[1]);const a=Array.isArray(d)?d:(d.spaces||d.developerSpaces||[]);const s=a[0]||{};console.log(s.id||s.developerSpaceId||s.uuid||'')}catch(e){console.log('')}" "$SPACES_JSON")
+          if [ -z "$DEV_SPACE_ID" ]; then DEV_SPACE_ID="3c1024fe-0ad1-4d5b-a58e-c6650b25783a"; fi
+          echo "DEV_SPACE_ID=$DEV_SPACE_ID" >> "$GITHUB_ENV"
+          echo "Developer Space id: $DEV_SPACE_ID"
 
       - name: Register Forge app (first run only)
         run: |
           if grep -q "TO_BE_REGISTERED" manifest.yml; then
-            forge register --non-interactive
+            forge register --non-interactive -s "$DEV_SPACE_ID"
             git config user.name "github-actions[bot]"
             git config user.email "github-actions[bot]@users.noreply.github.com"
             git add manifest.yml
