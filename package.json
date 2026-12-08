@@ -1,0 +1,16 @@
+{
+  "dependencies": {
+    "@forge/api": "^8.4.0",
+    "@forge/bridge": "^5.0.0",
+    "@forge/react": "^11.0.0",
+    "@forge/resolver": "^1.5.0",
+    "react": "^18.3.1"
+  },
+  "description": "Decision Lens — a structured decision log inside Jira with decision-debt (stale decision) detection.",
+  "license": "MIT",
+  "main": "src/index.js",
+  "name": "decision-lens",
+  "private": true,
+  "scripts": {},
+  "version": "0.1.0"
+}

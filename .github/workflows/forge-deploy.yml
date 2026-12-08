@@ -1,0 +1,80 @@
+# Deploy Decision Lens to Forge via GitHub Actions
+#
+# WHY THIS EXISTS (2026-12-08): direct `forge login` from the VM is blocked —
+# the Atlassian API token lives in the Secure Vault, and the vault cannot inject
+# it into the Basic-auth header Forge CLI uses, so login fails 401. The
+# documented CI route avoids `forge login` entirely: set FORGE_EMAIL and
+# FORGE_API_TOKEN as environment variables and the CLI authenticates itself.
+# Source: https://developer.atlassian.com/platform/forge/getting-started/
+# ("Using environment variables to login") and
+# https://developer.atlassian.com/platform/forge/set-up-cicd/
+#
+# SECRETS TO CREATE (repo Settings -> Secrets and variables -> Actions):
+#   FORGE_EMAIL      = deadmile97@gmail.com (Atlassian account email)
+#   FORGE_API_TOKEN  = the Atlassian API token named `codegeist26`
+#                      (created at id.atlassian.com/manage/api-tokens)
+# Never put the token in this file or in chat.
+#
+# FIRST RUN: manifest.yml still carries the placeholder app id
+# (ari:cloud:ecosystem::app/TO_BE_REGISTERED), so the workflow runs
+# `forge register`, then commits the real app id back to the repo so later
+# runs skip registration. `forge install` falls back to `--upgrade` when the
+# app is already installed on the site.
+#
+# TRIGGER: manual only (workflow_dispatch) — no deploy on every push.
+
+name: Deploy Decision Lens to Forge
+
+"on":
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
+      FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install app dependencies
+        run: npm install
+
+      - name: Install Forge CLI (major 16 pinned, latest verified 8 Dec 2026)
+        run: npm install -g @forge/cli@16
+
+      - name: Disable usage analytics
+        run: forge settings set usage-analytics false
+
+      - name: Register Forge app (first run only)
+        run: |
+          if grep -q "TO_BE_REGISTERED" manifest.yml; then
+            forge register --non-interactive
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add manifest.yml
+            git commit -m "chore: register Forge app id" || true
+            git push
+          else
+            echo "App already registered, skipping."
+          fi
+
+      - name: Deploy to Forge
+        run: forge deploy --non-interactive
+
+      - name: Install on dev site (or upgrade if already installed)
+        run: |
+          forge install --site deadmile97.atlassian.net --product jira --non-interactive \
+            || forge install --upgrade --site deadmile97.atlassian.net --product jira --non-interactive
+
+      - name: Done
+        run: echo "Decision Lens deployed. Open https://deadmile97.atlassian.net/jira to check the project page."

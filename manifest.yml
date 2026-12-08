@@ -1,0 +1,57 @@
+# Decision Lens — Forge app manifest
+#
+# HOW TO GET A REAL APP ID:
+#   1. npm install -g @forge/cli
+#   2. forge login            (needs your Atlassian account + API token)
+#   3. forge register         (replaces the TO_BE_REGISTERED placeholder below)
+#   4. forge deploy && forge install
+# The placeholder id below is intentional: this repo was authored without an
+# Atlassian account, so `forge register` has never been run for this app.
+# Do NOT deploy with the placeholder id — Forge will reject it.
+
+modules:
+  jira:projectPage:
+    - key: decision-lens-project-page
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: Decision Lens
+  jira:issuePanel:
+    - key: decision-lens-issue-panel
+      resource: main
+      resolver:
+        function: issue-panel-resolver
+      render: native
+      title: Decisions
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  function:
+    - key: resolver
+      handler: index.projectHandler
+    - key: issue-panel-resolver
+      handler: index.issuePanelHandler
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+permissions:
+  scopes:
+    # Read Jira issues (needed to check the status of linked issues and to
+    # resolve the project/issue context for the dashboard and panel).
+    - read:jira-work
+    # Create "revisit task" issues from stale decisions.
+    - write:jira-work
+    # Persist decisions in Forge storage (one key per project).
+    - storage:app
+    # NOTE: read:jira-user is intentionally NOT requested. Owner is stored as
+    # a plain display-name string typed by the user; the app never looks up
+    # Jira user accounts.
+app:
+  runtime:
+    # Current recommended runtime per the official Forge getting-started docs
+    # (developer.atlassian.com/platform/forge/getting-started/), verified
+    # 8 Dec 2026. The blank-app template also emits nodejs24.x.
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/TO_BE_REGISTERED
+  name: decision-lens

@@ -1,0 +1,73 @@
+# manifest-mcp-snippet.yml — OPTIONAL STRETCH (Rovo MCP bonus)
+#
+# NOT part of the core manifest. Merge these blocks into manifest.yml ONLY
+# after a live test on a dev site (see STRETCH_NOTES.md). Do not merge
+# blindly: from 5 Jan 2027, apps that define `rovo:mcp` must also define
+# `app.rovo` metadata or deployments are blocked — confirm the current
+# `app.rovo` shape in the official manifest reference before merging.
+# Rovo also requires a paid Jira plan; a free dev site may not have it.
+#
+# 1) Add under `modules:` (next to jira:projectPage / jira:issuePanel):
+#
+#   rovo:mcp:
+#     - key: decision-lens-mcp
+#       name: "Decision Lens MCP"
+#       tools:
+#         - list-decisions
+#         - get-decision
+#   action:
+#     - key: list-decisions
+#       name: List decisions
+#       function: list-decisions-handler
+#       actionVerb: GET
+#       description: >
+#         List the decisions recorded in a Jira project, optionally filtered
+#         by status or to stale decisions only. Use it to answer questions
+#         like "which decisions need a revisit in project DEMO?"
+#       inputs:
+#         projectKey:
+#           title: Project Key
+#           type: string
+#           required: true
+#           description: "The Jira project key, for example DEMO"
+#         status:
+#           title: Status
+#           type: string
+#           required: false
+#           description: "Filter by decision status: Active, Revisited, Superseded or Expired"
+#         staleOnly:
+#           title: Stale only
+#           type: boolean
+#           required: false
+#           description: "When true, return only decisions flagged Needs revisit"
+#     - key: get-decision
+#       name: Get a decision
+#       function: get-decision-handler
+#       actionVerb: GET
+#       description: >
+#         Fetch one recorded decision by its id, including its rationale,
+#         owner, age, staleness flag and linked issues.
+#       inputs:
+#         projectKey:
+#           title: Project Key
+#           type: string
+#           required: true
+#           description: "The Jira project key, for example DEMO"
+#         decisionId:
+#           title: Decision ID
+#           type: string
+#           required: true
+#           description: "The decision id, for example dec-m1234-ab12cd"
+#
+# 2) Add under `modules: function:`:
+#
+#     - key: list-decisions-handler
+#       handler: mcp.listDecisionsTool
+#     - key: get-decision-handler
+#       handler: mcp.getDecisionTool
+#
+#    ("mcp" here means the file src/mcp/index.js; Forge resolves the
+#    handler prefix against files under src/.)
+#
+# 3) No new scopes are needed: both actions are read-only and reuse the
+#    existing read:jira-work + storage:app scopes.
