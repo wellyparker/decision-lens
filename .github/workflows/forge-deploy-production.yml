@@ -1,0 +1,63 @@
+# Deploy Decision Lens to the Forge PRODUCTION environment
+#
+# WHY A SEPARATE WORKFLOW (2026-12-08): the Atlassian developer console
+# only lets you create a judge installation link ("Distribution -> Sharing
+# with anyone") once the app has been deployed to production. The console
+# has no "deploy to production" button — it must be done through the Forge
+# CLI, and the CLI can only run here in GitHub Actions (direct `forge login`
+# from the VM is blocked: the vault-held Atlassian token cannot be injected
+# into the CLI's Basic-auth header, login fails 401).
+#
+# This workflow is deliberately separate from forge-deploy.yml so the
+# proven development deploy + dev-site install flow is never touched:
+#   - no register step (the app id already exists in manifest.yml)
+#   - no install step (installing production on a site is a separate
+#     action; the installation link is created in the developer console
+#     after this deploy succeeds)
+#   - deploys exactly the code currently on main, so run it only after the
+#     development deploy of the same commit has passed smoke testing.
+#
+# SECRETS (same as forge-deploy.yml, repo Settings -> Secrets -> Actions):
+#   FORGE_EMAIL      = deadmile97@gmail.com
+#   FORGE_API_TOKEN  = Atlassian API token
+# Never put the token in this file or in chat.
+#
+# TRIGGER: manual only (workflow_dispatch) — no deploy on every push.
+
+name: Deploy Decision Lens to Forge (production)
+
+"on":
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-production:
+    runs-on: ubuntu-latest
+    env:
+      FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
+      FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install app dependencies
+        run: npm install
+
+      - name: Install Forge CLI (major 16 pinned, latest verified 8 Dec 2026)
+        run: npm install -g @forge/cli@16
+
+      - name: Disable usage analytics
+        run: forge settings set usage-analytics false
+
+      - name: Deploy to Forge production
+        run: forge deploy --environment production --non-interactive
+
+      - name: Done
+        run: echo "Decision Lens deployed to production. Create the installation link in the developer console (Distribution -> Sharing with anyone)."
